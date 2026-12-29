@@ -28,6 +28,8 @@ RUN sed -i \
     && grep -q 'Allow @LOCAL' /etc/cups/cupsd.conf
 
 COPY app/normalize.py app/normalabel.ppd /opt/normalabel/
+# The GPL-3.0 license text travels with the image
+COPY LICENSE /opt/normalabel/LICENSE
 COPY app/normalabel-backend /usr/lib/cups/backend/normalabel
 COPY app/entrypoint.sh /entrypoint.sh
 RUN chmod 0755 /usr/lib/cups/backend/normalabel /entrypoint.sh \
