@@ -1,0 +1,13 @@
+# Local settings and secrets
+.env
+ssl/
+# Runtime data: received PDFs, rendered labels, job reports
+data/
+jobs/
+# Old copies and editor leftovers
+*.old
+*.save
+*.v1
+*.bak
+__pycache__/
+*.pyc
