@@ -1,0 +1,167 @@
+#!/usr/local/bin/python3
+"""CUPS backend: normalabel://<printer-host>[:port]
+
+CUPS hands us the job as PDF: PDF documents arrive untouched (the PPD skips
+pdftopdf so a 4x6 or 6x4 page keeps its size), anything else is converted to
+PDF first. Form fields and annotations are flattened with qpdf. Each page is
+normalized to a 4x6 label and the TSPL2 job is sent to the label printer over
+a raw TCP socket. Every job's input, outputs and decisions are kept
+in /data/jobs/<time>-<job-id>/ for troubleshooting.
+
+Messages on stderr with INFO:/ERROR: prefixes show up in the CUPS log and job
+status. Exit codes follow cups/backend.h.
+"""
+import json, os, shutil, socket, subprocess, sys, tempfile, time, traceback
+from urllib.parse import urlparse
+
+APP_DIR = os.environ.get("NORMALABEL_APP", "/opt/normalabel")
+CONFIG = os.environ.get("NORMALABEL_CONFIG", "/etc/normalabel/config.json")
+sys.path.insert(0, APP_DIR)
+
+CUPS_BACKEND_OK, CUPS_BACKEND_FAILED, CUPS_BACKEND_RETRY = 0, 1, 6
+
+
+def log(level, msg):
+    print(f"{level}: {msg}", file=sys.stderr, flush=True)
+
+
+def load_config():
+    try:
+        with open(CONFIG) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def prune(jobs_dir, keep):
+    try:
+        entries = sorted(d for d in os.listdir(jobs_dir)
+                         if os.path.isdir(os.path.join(jobs_dir, d)))
+        for d in (entries[:-keep] if keep > 0 else entries):
+            shutil.rmtree(os.path.join(jobs_dir, d), ignore_errors=True)
+    except OSError:
+        pass
+
+
+def flatten(src):
+    """Bake form-field values and annotations into the page content (pdftopdf
+    used to do this before PDFs started bypassing it). Returns the path to
+    use; the original is kept as-is if qpdf is missing or fails."""
+    out = os.path.splitext(src)[0] + "-flat.pdf"
+    try:
+        r = subprocess.run(["qpdf", "--generate-appearances",
+                            "--flatten-annotations=all", src, out],
+                           capture_output=True, timeout=60)
+        # exit 3 = success with warnings
+        if r.returncode in (0, 3) and os.path.getsize(out) > 0:
+            return out
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return src
+
+
+def send(host, port, payload, timeout=15):
+    with socket.create_connection((host, port), timeout=timeout) as s:
+        s.sendall(payload)
+        s.shutdown(socket.SHUT_WR)
+        # give the printer a moment to take the data before we close
+        s.settimeout(2)
+        try:
+            s.recv(1024)
+        except (socket.timeout, OSError):
+            pass
+
+
+def main(argv):
+    if len(argv) == 1:
+        # device discovery: advertise our scheme so lpinfo -v lists it
+        print('network normalabel "Unknown" "Normalabel (4x6 auto-crop to TSPL)"')
+        return CUPS_BACKEND_OK
+    if len(argv) not in (6, 7):
+        log("ERROR", "usage: normalabel job-id user title copies options [file]")
+        return CUPS_BACKEND_FAILED
+
+    job_id, user, title, copies = argv[1], argv[2], argv[3], int(argv[4] or 1)
+    uri = urlparse(os.environ.get("DEVICE_URI", ""))
+    if not uri.hostname:
+        log("ERROR", f"bad DEVICE_URI {os.environ.get('DEVICE_URI')!r}")
+        return CUPS_BACKEND_FAILED
+    host, port = uri.hostname, uri.port or 9100
+
+    import normalize as N   # imported late so discovery mode stays fast
+
+    cfg = load_config()
+    printer = dict(N.PRINTER, **cfg.get("printer", {}))
+    jobs_dir = cfg.get("jobs_dir", "/data/jobs")
+    keep = int(cfg.get("keep_jobs", 50))
+
+    prune(jobs_dir, keep - 1)   # make room for this job, whatever its outcome
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    job_dir = os.path.join(jobs_dir, f"{stamp}-job{job_id}")
+    try:
+        os.makedirs(job_dir, exist_ok=True)
+    except OSError:
+        job_dir = tempfile.mkdtemp(prefix=f"normalabel-{job_id}-")
+
+    src = os.path.join(job_dir, "input.pdf")
+    if len(argv) == 7:
+        shutil.copyfile(argv[6], src)
+    else:
+        with open(src, "wb") as f:
+            shutil.copyfileobj(sys.stdin.buffer, f)
+
+    report = {"job": job_id, "user": user, "title": title, "copies": copies,
+              "printer": f"{host}:{port}", "content_type": os.environ.get("CONTENT_TYPE"),
+              "pages": []}
+    payload = b""
+    src = flatten(src)
+    try:
+        pages = N.page_count(src)
+        for n in range(1, pages + 1):
+            log("INFO", f"Processing page {n} of {pages}")
+            img, info = N.normalize(src, n)
+            report["pages"].append(info)
+            if img is None:
+                log("INFO", f"Page {n}: skipped ({info.get('skipped')})")
+                continue
+            img.save(os.path.join(job_dir, f"label-p{n}.png"), dpi=(N.DPI, N.DPI))
+            payload += N.to_tspl(img, copies, printer)
+            log("INFO", f"Page {n}: {info['strategy']}, rotated {info['rotate_ccw']}")
+    except Exception as e:
+        report["error"] = traceback.format_exc()
+        log("ERROR", f"Could not process job: {e}")
+        _write_report(job_dir, report)
+        return CUPS_BACKEND_FAILED
+
+    labels = sum(1 for p in report["pages"] if "skipped" not in p)
+    if not labels:
+        report["error"] = "no label found in document"
+        _write_report(job_dir, report)
+        log("ERROR", "No shipping label found in this document; nothing printed")
+        return CUPS_BACKEND_FAILED
+
+    try:
+        log("INFO", f"Sending {labels} label(s) x{copies} to {host}:{port}")
+        send(host, port, payload)
+    except OSError as e:
+        report["error"] = f"printer unreachable: {e}"
+        _write_report(job_dir, report)
+        log("ERROR", f"Label printer {host}:{port} unreachable ({e}); will retry")
+        return CUPS_BACKEND_RETRY
+
+    report["labels_sent"] = labels
+    _write_report(job_dir, report)
+    log("INFO", f"Printed {labels} label(s)")
+    return CUPS_BACKEND_OK
+
+
+def _write_report(job_dir, report):
+    try:
+        with open(os.path.join(job_dir, "report.json"), "w") as f:
+            json.dump(report, f, indent=2)
+    except OSError:
+        pass
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
