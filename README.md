@@ -123,3 +123,7 @@ Every page with a label prints. Blank pages and pages without a label, such as i
 ## Building it yourself
 
 `docker build -t normalabel .` from this folder, then use `normalabel` as the image.
+
+## License
+
+Copyright (C) 2026 [Richamillion](https://github.com/Richamillion). Licensed under the [GNU General Public License v3.0](LICENSE): you can use, share and change it, as long as you keep this credit and share your changes under the same license.

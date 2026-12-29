@@ -1,4 +1,6 @@
 #!/usr/local/bin/python3
+# NormaLabel - Copyright (C) 2026 Richamillion (https://github.com/Richamillion)
+# Licensed under the GNU General Public License v3.0. Keep this notice when you share or change this file.
 """CUPS backend: normalabel://<printer-host>[:port]
 
 CUPS hands us the job as PDF: PDF documents arrive untouched (the PPD skips
