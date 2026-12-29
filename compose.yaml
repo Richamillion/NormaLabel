@@ -1,0 +1,32 @@
+services:
+  normalabel:
+    build: .
+    image: normalabel:latest
+    container_name: normalabel
+    # Becomes normalabel.local on the network (Bonjour host name).
+    hostname: normalabel
+    restart: unless-stopped
+    networks:
+      lan:                            # an existing macvlan network on your LAN
+        ipv4_address: 192.168.1.190     # a free address on that network
+        # mac_address: 02:42:c0:a8:01:be  # optional: pin a MAC so DHCP/firewall rules stay put
+    environment:
+      PRINTER_HOST: ${PRINTER_HOST:?set PRINTER_HOST in .env}
+      PRINTER_PORT: ${PRINTER_PORT:-9100}
+      DISPLAY_NAME: NormaLabel        # name shown in the iOS/macOS print dialog
+      LOCATION: ${LOCATION:-}
+      # Print tuning (verified defaults)
+      DENSITY: ${DENSITY:-8}          # darkness 0-15
+      SPEED: ${SPEED:-4}              # inches/sec 2-6
+      GAP_MM: ${GAP_MM:-3}            # gap between labels
+      DIRECTION: ${DIRECTION:-1}      # 0 flips the label 180 degrees
+      KEEP_JOBS: ${KEEP_JOBS:-50}     # job history kept in appdata/jobs
+      # Other VLANs allowed to print (space-separated); its own subnet always is
+      ALLOW_FROM: ${ALLOW_FROM:-}
+    volumes:
+      - /mnt/user/appdata/normalabel/data:/data
+      - /mnt/user/appdata/normalabel/ssl:/etc/cups/ssl
+
+networks:
+  lan:
+    external: true                    # create it first, see README

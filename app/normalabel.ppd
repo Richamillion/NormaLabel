@@ -1,0 +1,61 @@
+*PPD-Adobe: "4.3"
+*% Virtual queue for Normalabel. PDF jobs go to the normalabel backend
+*% untouched (no pdftopdf), so a document that is already 4x6 or 6x4 keeps
+*% its real page size. Other formats (images, URF, PostScript) are converted
+*% to PDF first. The backend finds the label, fits it to 4x6 and prints TSPL2.
+*% Letter is the default media; it no longer affects PDFs, which bypass
+*% page sizing. 4x6 is offered for documents that are already label-sized.
+*FormatVersion: "4.3"
+*FileVersion: "1.0"
+*LanguageVersion: English
+*LanguageEncoding: ISOLatin1
+*PCFileName: "NORMALBL.PPD"
+*Manufacturer: "NormaLabel"
+*Product: "(NormaLabel)"
+*ModelName: "NormaLabel 4x6"
+*ShortNickName: "NormaLabel 4x6"
+*NickName: "NormaLabel 4x6 (auto-crop)"
+*PSVersion: "(3010.000) 0"
+*LanguageLevel: "3"
+*ColorDevice: False
+*DefaultColorSpace: Gray
+*FileSystem: False
+*Throughput: "1"
+*LandscapeOrientation: Plus90
+*TTRasterizer: Type42
+*cupsVersion: 2.2
+*cupsManualCopies: False
+*% Cost 0 makes CUPS send PDF straight through; pdftopdf would place a 4x6/6x4
+*% page on the selected Letter sheet and hide its real size.
+*cupsFilter2: "application/pdf application/pdf 0 -"
+*cupsFilter2: "application/vnd.cups-pdf application/pdf 10 -"
+
+*OpenUI *PageSize/Media Size: PickOne
+*OrderDependency: 10 AnySetup *PageSize
+*DefaultPageSize: Letter
+*PageSize Letter/US Letter: "<</PageSize[612 792]/ImagingBBox null>>setpagedevice"
+*PageSize A4/A4: "<</PageSize[595 842]/ImagingBBox null>>setpagedevice"
+*PageSize w288h432/4 x 6 in: "<</PageSize[288 432]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageSize
+
+*OpenUI *PageRegion/Media Size: PickOne
+*OrderDependency: 10 AnySetup *PageRegion
+*DefaultPageRegion: Letter
+*PageRegion Letter/US Letter: "<</PageSize[612 792]/ImagingBBox null>>setpagedevice"
+*PageRegion A4/A4: "<</PageSize[595 842]/ImagingBBox null>>setpagedevice"
+*PageRegion w288h432/4 x 6 in: "<</PageSize[288 432]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageRegion
+
+*DefaultImageableArea: Letter
+*ImageableArea Letter/US Letter: "0 0 612 792"
+*ImageableArea A4/A4: "0 0 595 842"
+*ImageableArea w288h432/4 x 6 in: "0 0 288 432"
+
+*DefaultPaperDimension: Letter
+*PaperDimension Letter/US Letter: "612 792"
+*PaperDimension A4/A4: "595 842"
+*PaperDimension w288h432/4 x 6 in: "288 432"
+
+*DefaultFont: Courier
+*Font Courier: Standard "(002.004S)" Standard ROM
+*Font Helvetica: Standard "(001.006S)" Standard ROM
