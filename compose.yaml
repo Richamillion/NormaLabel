@@ -1,7 +1,10 @@
 services:
   normalabel:
-    build: .
-    image: normalabel:latest
+    # Prebuilt image from GitHub. latest is the last version that passed a test;
+    # set IMAGE to ghcr.io/richamillion/normalabel:<version> to test a new build.
+    image: ${IMAGE:-ghcr.io/richamillion/normalabel:latest}
+    # To build on the server instead, comment out the image line and use:
+    # build: .
     container_name: normalabel
     # Becomes normalabel.local on the network (Bonjour host name).
     hostname: normalabel

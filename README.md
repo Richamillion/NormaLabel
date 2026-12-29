@@ -58,13 +58,23 @@ avahi-daemon, either stop it the same way, or set `USE_HOST_AVAHI: 1` and mount
 
 ## 2. Configure and start
 
+GitHub builds the image and keeps it at `ghcr.io/richamillion/normalabel` (see [Updating](#updating)); the server only pulls it.
+While the repo is private, the package is too, so sign in to GitHub's registry once on the server with a token
+that has only the `read:packages` scope:
+
+```bash
+docker login ghcr.io -u <your-github-user>
+```
+
 Copy `.env.example` to `.env` (or fill in the "env" box in Dockge) and set `PRINTER_HOST` to the printer's IP address
 (the one that worked with `send.sh`). Then:
 
 ```bash
-docker compose up -d --build
+docker compose pull && docker compose up -d
 docker compose logs -f        # expect "Advertising "Normalabel""
 ```
+
+To build on the server instead, swap the `image:` line in `compose.yaml` for `build: .` and run `docker compose up -d --build`.
 
 Give the printer a fixed IP (a DHCP reservation in your router) so it doesn't
 change under Normalabel.
@@ -110,6 +120,16 @@ Change values in `.env` (or Dockge's env box), then `docker compose up -d` or De
   (space-separated, e.g. `ALLOW_FROM: 192.168.20.0/24`) and `docker compose up -d`.
 - **Printer off or unreachable:** the job waits and retries; it prints once
   the printer is back.
+
+## Updating
+
+Releases go through a test on the server first:
+
+1. **Build:** every push to `main` builds a new image (Actions tab shows progress) and gives it a version, for example `2026.12.29.14` (year, month, day, then the build number). It goes to `ghcr.io/richamillion/normalabel:<version>` only.
+2. **Test:** set `IMAGE=ghcr.io/richamillion/normalabel:<version>` in `.env`, run `docker compose pull && docker compose up -d`, and print a label.
+3. **Promote:** if it works, run **Actions > Promote image > Run workflow** with that version. It points `latest` at that same image and copies it to Docker Hub (`richamillion/normalabel`, public) as the version and as `latest`. Nothing is rebuilt. Then take `IMAGE` back out of `.env`.
+
+If the new version doesn't work, take `IMAGE` out of `.env` and `docker compose up -d`: `latest` is still the last version that passed.
 
 ## Test without the queue
 

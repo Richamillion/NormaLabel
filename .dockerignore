@@ -1,0 +1,10 @@
+.git
+.github
+.env
+ssl/
+data/
+jobs/
+*.old
+*.save
+*.v1
+*.bak
