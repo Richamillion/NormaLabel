@@ -1,5 +1,7 @@
 # NormaLabel
 
+<p align="center"><img src="docs/logo/normalabel-logo.png" alt="NormaLabel logo: a thermal printer printing a shipping label" width="220"></p>
+
 An AirPrint printer for your network that turns any shipping label PDF (eBay, Vinted, Pirate Ship and the like) into a correctly sized 4x6 label on a Westinghouse WHTP203e thermal printer.
 
 You print from an iPhone, iPad or Mac as usual. NormaLabel finds the label on the page, rotates it, fits it to 4x6 at 203 dpi, and sends it to the printer over the network.
