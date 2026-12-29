@@ -95,6 +95,7 @@ Every page with a label prints. Blank pages and pages without a label, such as i
 | `SPEED` | `4` | Inches per second, 2 to 6 (slower gives crisper barcodes) |
 | `GAP_MM` | `3` | Gap between labels |
 | `DIRECTION` | `1` | Set `0` if labels come out upside down |
+| `TEAR` | `1` | `0` turns off tear-off mode, so the printer doesn't feed each label out to the tear bar |
 | `KEEP_JOBS` | `50` | How many past jobs to keep in `/data/jobs` |
 | `ALLOW_FROM` | empty | Other subnets allowed to print, space-separated, e.g. `192.168.20.0/24` |
 | `USE_HOST_AVAHI` | `0` | `1` to let the host's avahi-daemon advertise the printer |
